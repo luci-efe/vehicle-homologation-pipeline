@@ -1,0 +1,127 @@
+# Backend CI/CD Pipeline
+# Triggers on changes to backend/ directory
+
+trigger:
+  branches:
+    include:
+      - main
+      - dev
+  paths:
+    include:
+      - backend/**
+
+pr:
+  branches:
+    include:
+      - dev
+      - main
+  paths:
+    include:
+      - backend/**
+
+variables:
+  pythonVersion: '3.11'
+  workingDirectory: 'backend'
+
+stages:
+  # Build and Test Stage
+  - stage: Build
+    displayName: 'Build and Test'
+    jobs:
+      - job: BuildAndTest
+        displayName: 'Build and Run Tests'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '$(pythonVersion)'
+              addToPath: true
+            displayName: 'Use Python $(pythonVersion)'
+
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+              pip install pytest pytest-cov pytest-asyncio
+            workingDirectory: $(workingDirectory)
+            displayName: 'Install dependencies'
+
+          - script: |
+              python -m pytest tests/ --cov=app --cov-report=xml --cov-report=html --junitxml=test-results.xml
+            workingDirectory: $(workingDirectory)
+            displayName: 'Run unit tests with coverage'
+
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: '**/test-results.xml'
+              testRunTitle: 'Backend Unit Tests'
+            displayName: 'Publish test results'
+
+          - task: PublishCodeCoverageResults@1
+            inputs:
+              codeCoverageTool: 'Cobertura'
+              summaryFileLocation: '$(workingDirectory)/coverage.xml'
+              reportDirectory: '$(workingDirectory)/htmlcov'
+            displayName: 'Publish code coverage'
+
+  # Deploy to Dev
+  - stage: DeployDev
+    displayName: 'Deploy to Development'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/dev'))
+    jobs:
+      - deployment: DeployDev
+        displayName: 'Deploy to Dev Environment'
+        environment: 'development'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: UsePythonVersion@0
+                  inputs:
+                    versionSpec: '$(pythonVersion)'
+
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: 'Azure-ServiceConnection'
+                    appType: 'webAppLinux'
+                    appName: 'app-vehicle-homologation-dev-api'
+                    package: '$(workingDirectory)'
+                    runtimeStack: 'PYTHON|3.11'
+                  displayName: 'Deploy to Azure Web App (Dev)'
+
+  # Deploy to Production (with approval)
+  - stage: DeployProd
+    displayName: 'Deploy to Production'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployProd
+        displayName: 'Deploy to Prod Environment'
+        environment: 'production'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: UsePythonVersion@0
+                  inputs:
+                    versionSpec: '$(pythonVersion)'
+
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: 'Azure-ServiceConnection'
+                    appType: 'webAppLinux'
+                    appName: 'app-vehicle-homologation-prod-api'
+                    package: '$(workingDirectory)'
+                    runtimeStack: 'PYTHON|3.11'
+                  displayName: 'Deploy to Azure Web App (Prod)'

@@ -1,0 +1,52 @@
+Objective
+To build a Machine Learning Pipeline in Python using Apache SparkML to generate a ML model.
+
+Description
+Develop a Jupyter Notebook in 
+
+spark/notebooks/final_project/ml/ml_<your_name>.ipynb
+
+This Notebook should implement a Machine Learning Pipeline with the following sections:
+
+Machine Learning algorithm to use (10 points)
+In this section you need to describe problem you want to solve using ML (classification, recommendation, or clustering). You need to provide a brief paragraph of why you're selecting the problem you selected. The options of ML algorithms are:
+
+Classification:
+Logistic Regression 
+Decision Trees
+Random Forest
+Support Vector Machines
+System Recommendation:
+Alternating Least Squares
+Clustering:
+K-means
+Dataset Description (20 points)
+Once described the ML model you want to use, you need to describe the dataset you're going to use:
+
+Source (Kaggle, Google Dataset, UCI, GitHub)
+Size of the dataset
+In case of classification problem, you need to describe (using PySpark) if the dataset is balanced or not.
+In case of Recommendation Systems, you need to describe how many unique users/items datsets has
+In case of clustering, the number of dimensions 
+ML Training process (30 points)
+In this section, you need to describe the process to configure the ML model described previously as well as the hyper parameters you're using to train the model. You need to justify the use of each hyper parameter. 
+
+Also it is expected in this phase of the ML pipeline that you save the resulting ML model.
+
+ML Evaluation (20 points)
+Depending on the ML model you selected, in this section of the Notebook, you need to describe the metric you're using to evaluate your the ML model you got. It is expected in this section to describe the process to get the predictions.
+
+Presentation (20 points)
+Finally, in the course closure, you need to demonstrate how the evaluation process works.  In the live presentation is expected to load the ML model obtained and run the code to assess it. What I am going to evaluate in this presentation is:
+
+1) The correct functionality of the evaluation process.
+
+2) The quality of the answers for the given questions and
+
+3) The ability to solve problems you may face during the presentation
+
+ 
+
+NOTE: All these sections should be performed using Apache Spark MLib.
+
+

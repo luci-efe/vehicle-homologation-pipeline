@@ -1,0 +1,204 @@
+# Infrastructure CI/CD Pipeline
+# Terraform deployment for Azure resources
+
+trigger:
+  branches:
+    include:
+      - main
+      - dev
+  paths:
+    include:
+      - infra/terraform/**
+
+pr:
+  branches:
+    include:
+      - dev
+      - main
+  paths:
+    include:
+      - infra/terraform/**
+
+variables:
+  terraformVersion: '1.5.0'
+  workingDirectory: 'infra/terraform'
+
+stages:
+  # Validate Stage
+  - stage: Validate
+    displayName: 'Validate Terraform'
+    jobs:
+      - job: Validate
+        displayName: 'Terraform Validate'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: TerraformInstaller@0
+            inputs:
+              terraformVersion: '$(terraformVersion)'
+            displayName: 'Install Terraform'
+
+          - task: TerraformTaskV4@4
+            inputs:
+              provider: 'azurerm'
+              command: 'init'
+              workingDirectory: '$(workingDirectory)'
+              backendServiceArm: 'Azure-ServiceConnection'
+              backendAzureRmResourceGroupName: 'rg-terraform-state'
+              backendAzureRmStorageAccountName: 'stterraformstate'
+              backendAzureRmContainerName: 'tfstate'
+              backendAzureRmKey: 'vehicle-homologation.tfstate'
+            displayName: 'Terraform Init'
+
+          - task: TerraformTaskV4@4
+            inputs:
+              provider: 'azurerm'
+              command: 'validate'
+              workingDirectory: '$(workingDirectory)'
+            displayName: 'Terraform Validate'
+
+  # Plan Dev
+  - stage: PlanDev
+    displayName: 'Plan Dev Environment'
+    dependsOn: Validate
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/dev'))
+    jobs:
+      - job: PlanDev
+        displayName: 'Terraform Plan (Dev)'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: TerraformInstaller@0
+            inputs:
+              terraformVersion: '$(terraformVersion)'
+
+          - task: TerraformTaskV4@4
+            inputs:
+              provider: 'azurerm'
+              command: 'init'
+              workingDirectory: '$(workingDirectory)'
+              backendServiceArm: 'Azure-ServiceConnection'
+              backendAzureRmResourceGroupName: 'rg-terraform-state'
+              backendAzureRmStorageAccountName: 'stterraformstate'
+              backendAzureRmContainerName: 'tfstate'
+              backendAzureRmKey: 'vehicle-homologation-dev.tfstate'
+
+          - task: TerraformTaskV4@4
+            inputs:
+              provider: 'azurerm'
+              command: 'plan'
+              workingDirectory: '$(workingDirectory)'
+              commandOptions: '-var-file=dev.tfvars -out=tfplan'
+              environmentServiceNameAzureRM: 'Azure-ServiceConnection'
+
+  # Apply Dev
+  - stage: ApplyDev
+    displayName: 'Apply Dev Environment'
+    dependsOn: PlanDev
+    jobs:
+      - deployment: ApplyDev
+        displayName: 'Terraform Apply (Dev)'
+        environment: 'development'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: TerraformInstaller@0
+                  inputs:
+                    terraformVersion: '$(terraformVersion)'
+
+                - task: TerraformTaskV4@4
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'init'
+                    workingDirectory: '$(workingDirectory)'
+                    backendServiceArm: 'Azure-ServiceConnection'
+                    backendAzureRmResourceGroupName: 'rg-terraform-state'
+                    backendAzureRmStorageAccountName: 'stterraformstate'
+                    backendAzureRmContainerName: 'tfstate'
+                    backendAzureRmKey: 'vehicle-homologation-dev.tfstate'
+
+                - task: TerraformTaskV4@4
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'apply'
+                    workingDirectory: '$(workingDirectory)'
+                    commandOptions: '-var-file=dev.tfvars -auto-approve'
+                    environmentServiceNameAzureRM: 'Azure-ServiceConnection'
+
+  # Plan Prod
+  - stage: PlanProd
+    displayName: 'Plan Prod Environment'
+    dependsOn: Validate
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: PlanProd
+        displayName: 'Terraform Plan (Prod)'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: TerraformInstaller@0
+            inputs:
+              terraformVersion: '$(terraformVersion)'
+
+          - task: TerraformTaskV4@4
+            inputs:
+              provider: 'azurerm'
+              command: 'init'
+              workingDirectory: '$(workingDirectory)'
+              backendServiceArm: 'Azure-ServiceConnection'
+              backendAzureRmResourceGroupName: 'rg-terraform-state'
+              backendAzureRmStorageAccountName: 'stterraformstate'
+              backendAzureRmContainerName: 'tfstate'
+              backendAzureRmKey: 'vehicle-homologation-prod.tfstate'
+
+          - task: TerraformTaskV4@4
+            inputs:
+              provider: 'azurerm'
+              command: 'plan'
+              workingDirectory: '$(workingDirectory)'
+              commandOptions: '-var-file=prod.tfvars -out=tfplan'
+              environmentServiceNameAzureRM: 'Azure-ServiceConnection'
+
+  # Apply Prod
+  - stage: ApplyProd
+    displayName: 'Apply Prod Environment'
+    dependsOn: PlanProd
+    jobs:
+      - deployment: ApplyProd
+        displayName: 'Terraform Apply (Prod)'
+        environment: 'production'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: TerraformInstaller@0
+                  inputs:
+                    terraformVersion: '$(terraformVersion)'
+
+                - task: TerraformTaskV4@4
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'init'
+                    workingDirectory: '$(workingDirectory)'
+                    backendServiceArm: 'Azure-ServiceConnection'
+                    backendAzureRmResourceGroupName: 'rg-terraform-state'
+                    backendAzureRmStorageAccountName: 'stterraformstate'
+                    backendAzureRmContainerName: 'tfstate'
+                    backendAzureRmKey: 'vehicle-homologation-prod.tfstate'
+
+                - task: TerraformTaskV4@4
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'apply'
+                    workingDirectory: '$(workingDirectory)'
+                    commandOptions: '-var-file=prod.tfvars -auto-approve'
+                    environmentServiceNameAzureRM: 'Azure-ServiceConnection'

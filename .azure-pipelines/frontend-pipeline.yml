@@ -1,0 +1,115 @@
+# Frontend CI/CD Pipeline
+# Triggers on changes to frontend/ directory
+
+trigger:
+  branches:
+    include:
+      - main
+      - dev
+  paths:
+    include:
+      - frontend/**
+
+pr:
+  branches:
+    include:
+      - dev
+      - main
+  paths:
+    include:
+      - frontend/**
+
+variables:
+  nodeVersion: '18.x'
+  workingDirectory: 'frontend'
+
+stages:
+  # Build and Test Stage
+  - stage: Build
+    displayName: 'Build and Test'
+    jobs:
+      - job: BuildAndTest
+        displayName: 'Build and Run Tests'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '$(nodeVersion)'
+            displayName: 'Use Node.js $(nodeVersion)'
+
+          - script: npm ci
+            workingDirectory: $(workingDirectory)
+            displayName: 'Install dependencies'
+
+          - script: npm run lint
+            workingDirectory: $(workingDirectory)
+            displayName: 'Run ESLint'
+            continueOnError: true
+
+          - script: npm run test -- --coverage --watchAll=false
+            workingDirectory: $(workingDirectory)
+            displayName: 'Run unit tests'
+            continueOnError: true
+
+          - script: npm run build
+            workingDirectory: $(workingDirectory)
+            displayName: 'Build production bundle'
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              pathToPublish: '$(workingDirectory)/dist'
+              artifactName: 'frontend-build'
+            displayName: 'Publish build artifact'
+
+  # Deploy to Dev
+  - stage: DeployDev
+    displayName: 'Deploy to Development'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/dev'))
+    jobs:
+      - deployment: DeployDev
+        displayName: 'Deploy to Dev Environment'
+        environment: 'development'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: 'frontend-build'
+
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: 'Azure-ServiceConnection'
+                    appType: 'webAppLinux'
+                    appName: 'app-vehicle-homologation-dev-web'
+                    package: '$(Pipeline.Workspace)/frontend-build'
+                  displayName: 'Deploy to Azure Web App (Dev)'
+
+  # Deploy to Production (with approval)
+  - stage: DeployProd
+    displayName: 'Deploy to Production'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployProd
+        displayName: 'Deploy to Prod Environment'
+        environment: 'production'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: 'frontend-build'
+
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: 'Azure-ServiceConnection'
+                    appType: 'webAppLinux'
+                    appName: 'app-vehicle-homologation-prod-web'
+                    package: '$(Pipeline.Workspace)/frontend-build'
+                  displayName: 'Deploy to Azure Web App (Prod)'

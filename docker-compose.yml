@@ -1,0 +1,41 @@
+# Vehicle Homologation Pipeline - Local Development Services
+# This file adds PostgreSQL to the existing Spark + Kafka setup
+#
+# EXISTING SERVICES (run separately):
+# - Spark: cd temp/spark && docker-compose up -d
+# - Kafka: cd temp/kafka && docker-compose up -d (after Spark is running)
+#
+# NEW SERVICES (this file):
+# - PostgreSQL: docker-compose up -d
+
+version: "3"
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: vehicle-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Admin@1234
+      POSTGRES_DB: vehicle_catalog
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - spark_default
+
+volumes:
+  postgres_data:
+
+networks:
+  spark_default:
+    name: spark_default
+    external: true

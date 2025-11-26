@@ -1,0 +1,40 @@
+Objective
+To build a data pipeline in Python using Apache Spark for data consumption in continuous mode, transformation, and persistence, with the objective of addressing a practical problem. 
+
+Description
+Develop a Jupyter Notebook in 
+
+spark/notebooks/final_project/streaming_processing/streaming_processing_<your_name>.ipynb
+
+This Notebook should implement a data pipeline with the following sections:
+
+Producer (30 points)
+Using the application and dataset used in the batch_processing Notebook, you need to write a producer script in python to generate the information in continuous mode. The producer could produce data in one of the two options:
+
+Files (reference  lab 07)
+Kafka topic (reference lab 10 )
+Consumer
+Dataset and Stream creation (10 points)
+This section should contain the code to create a stream using Spark Structured Streaming API to consume the data in continuous mode from the selected stream channel (files or kafka).  The information you need to consume in this section should contain the schema generation (with the SparkUtils class) and the correct format and reading options.
+
+Transformations and Actions (15 points)
+In this section, you need to provide the code to clean and process data (create new columns, aggregate, run joins, etc.). In this section is NOT expected to have any action.
+
+Persistence Data (15 points)
+Once information is transformed, you need to document the process of persistence data in files using at least one vertical partition (partitionBy).  
+
+Power BI Dashboard (10 points)
+With the files generated in the persistence section, you should create a Dashboard using Power BI to summarize and visualize the information you processed in the Data Pipeline
+
+Presentation (20 points)
+In the live presentation you need to demonstrate how the producer works and how the information is consumed, transformed and persisted in real time by the consumer application (Notebook). The evaluation of the presentation will be associated with:
+
+ 
+
+1) The correct functionality of the producer and consumer
+
+2) The quality of the answers for the given questions and
+
+3) The ability to solve problems you may face during the presentation
+
+
